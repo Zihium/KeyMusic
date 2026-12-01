@@ -1,0 +1,31 @@
+{
+  "name": "keymusic",
+  "version": "1.0.0",
+  "description": "VGN S99 (evision 2.4G wireless / HID) standalone low-memory music rhythm LED streamer with native Win32 system tray and Web UI.",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "build:icon": "node make-icon.js"
+  },
+  "keywords": [
+    "vgn",
+    "s99",
+    "atk-hub",
+    "rgb",
+    "keyboard",
+    "music-visualizer",
+    "hid",
+    "wasapi",
+    "windows-tray"
+  ],
+  "author": "Zihium",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "koffi": "^2.9.0",
+    "music-rhythm-node": "^0.1.7",
+    "node-hid": "^3.1.2"
+  }
+}

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KeyMusic 控制台</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --line:#2a2f3a; --text:#e8ebf0;
+    --muted:#8b93a3; --accent:#3a8dff; --ok:#2ecc71; --bad:#ff5d5d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.6 "Microsoft YaHei",system-ui,-apple-system,sans-serif;}
+  .wrap{max-width:760px;margin:32px auto;padding:0 20px 40px;}
+  h1{font-size:18px;font-weight:600;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:12px;margin-bottom:20px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+        padding:18px 20px;margin-bottom:16px;}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:16px;
+       padding:10px 0;border-bottom:1px dashed rgba(255,255,255,.05);}
+  .row:last-child{border-bottom:none;}
+  .label{color:var(--muted);font-size:13px;}
+  .val{font-variant-numeric:tabular-nums;color:var(--text);min-width:56px;text-align:right;}
+  input[type=range]{width:280px;accent-color:var(--accent);}
+  input[type=color]{width:56px;height:32px;border:1px solid var(--line);border-radius:6px;
+                    background:transparent;padding:2px;cursor:pointer;}
+  .switch{position:relative;width:48px;height:26px;flex:0 0 auto;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider{position:absolute;inset:0;background:#2b3140;border-radius:26px;transition:.2s;cursor:pointer;}
+  .slider:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;
+                 background:#fff;border-radius:50%;transition:.2s;}
+  .switch input:checked + .slider{background:var(--accent);}
+  .switch input:checked + .slider:before{transform:translateX(22px);}
+  .status{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;
+       background:var(--bad);vertical-align:middle;}
+  .dot.on{background:var(--ok);}
+  .err{color:var(--bad);font-size:12px;margin-top:8px;min-height:18px;}
+  .preview{display:flex;gap:6px;margin-top:14px;align-items:flex-end;height:34px;}
+  .preview i{width:26px;border-radius:3px;display:block;background:#222;transition:height .06s,opacity .06s;}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;}
+  button{background:#232a36;color:var(--text);border:1px solid var(--line);border-radius:8px;
+         padding:7px 14px;cursor:pointer;font-size:13px;}
+  button:hover{border-color:var(--accent);}
+  code{background:#11141a;padding:1px 5px;border-radius:4px;font-size:12px;color:#9ecbff;}
+  a{color:var(--accent);text-decoration:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>KeyMusic 控制台</h1>
+  <div class="sub">VGN S99 · 2.4G 接收器 · 独立推流，不依赖 ATK HUB</div>
+
+  <div class="card">
+    <div class="row">
+      <span class="label">启用律动</span>
+      <label class="switch"><input type="checkbox" id="enabled"><span class="slider"></span></label>
+    </div>
+    <div class="row">
+      <span class="label">主色（频谱亮起）</span>
+      <input type="color" id="fore">
+    </div>
+    <div class="row">
+      <span class="label">底色（未达到高度）</span>
+      <input type="color" id="back">
+    </div>
+    <div class="row">
+      <span class="label">亮度</span>
+      <div><input type="range" id="brightness" min="5" max="100" step="1"><span class="val" id="brightnessV"></span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="label">灵敏度</span>
+      <div><input type="range" id="gain" min="30" max="300" step="5"><span class="val" id="gainV"></span></div>
+    </div>
+    <div class="row">
+      <span class="label">平滑（越大越稳）</span>
+      <div><input type="range" id="smooth" min="0" max="92" step="1"><span class="val" id="smoothV"></span></div>
+    </div>
+    <div class="row">
+      <span class="label">刷新率</span>
+      <div><input type="range" id="fps" min="4" max="24" step="1"><span class="val" id="fpsV"></span></div>
+    </div>
+    <div class="row">
+      <span class="label">包间隔（ms，越大越稳）</span>
+      <div><input type="range" id="gapMs" min="0" max="15" step="1"><span class="val" id="gapMsV"></span></div>
+    </div>
+    <div class="row">
+      <span class="label">键位范围</span>
+      <select id="slots" style="background:#232a36;color:#e8ebf0;border:1px solid #2a2f3a;border-radius:8px;padding:7px 10px">
+        <option value="85">85 槽 · 仅主键区（与 ATK 一致）</option>
+        <option value="131">131 槽 · 全键区（含小键盘）</option>
+      </select>
+    </div>
+    <div class="row">
+      <span class="label">每包数据量（越大越快，>24 需设备支持）</span>
+      <select id="chunk" style="background:#232a36;color:#e8ebf0;border:1px solid #2a2f3a;border-radius:8px;padding:7px 10px">
+        <option value="24">24 字节 · 保守（ATK 原值）</option>
+        <option value="40">40 字节</option>
+        <option value="56">56 字节 · 最快（推荐）</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="status">
+      <span><span class="dot" id="dotDev"></span><span id="txtDev">设备</span></span>
+      <span><span class="dot" id="dotAudio"></span><span id="txtAudio">音频</span></span>
+      <span>帧率 <b id="txtFps">0</b> fps</span>
+      <span>累计 <b id="txtFrames">0</b> 帧</span>
+      <span>应答 <b id="txtAcks">0</b></span>
+    </div>
+    <div class="preview" id="preview"></div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card">
+    <div class="label" style="margin-bottom:8px">键位覆盖测试（发一帧覆盖全部 85 槽位，观察键盘）</div>
+    <div class="btns">
+      <button id="pSolid">全红</button>
+      <button id="pGreen">全绿</button>
+      <button id="pRainbow">渐变彩虹</button>
+      <button id="pIndex">索引梯度（红由暗到亮）</button>
+    </div>
+    <div class="err" id="pmsg" style="color:#8b93a3"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">命令行也可以直接打：</div>
+    <div style="margin-top:8px;font-size:12px;color:#8b93a3">
+      <code>curl "http://127.0.0.1:7331/api/probe?mode=solid&color=%23ff0000"</code>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let cfg = null;
+
+function paintBands(levels) {
+  const p = $('preview');
+  if (p.children.length !== 16) {
+    p.innerHTML = '';
+    for (let i = 0; i < 16; i++) {
+      const el = document.createElement('i');
+      el.style.height = '6px';
+      p.appendChild(el);
+    }
+  }
+  for (let i = 0; i < 16; i++) {
+    const v = levels ? levels[i] : 0;
+    const k = Math.max(0.06, Math.min(1, v / 10));
+    p.children[i].style.background = cfg ? cfg.fore : '#3a8dff';
+    p.children[i].style.opacity = String(k);
+    p.children[i].style.height = (6 + k * 26) + 'px';
+  }
+}
+
+function syncInputs() {
+  $('enabled').checked = !!cfg.enabled;
+  $('fore').value = cfg.fore;
+  $('back').value = cfg.back;
+  $('brightness').value = Math.round(cfg.brightness * 100);
+  $('brightnessV').textContent = Math.round(cfg.brightness * 100) + '%';
+  $('gain').value = Math.round(cfg.gain * 100);
+  $('gainV').textContent = Number(cfg.gain).toFixed(2) + '×';
+  $('smooth').value = Math.round(cfg.smooth * 100);
+  $('smoothV').textContent = Math.round(cfg.smooth * 100);
+  $('fps').value = cfg.fps;
+  $('fpsV').textContent = cfg.fps;
+  $('gapMs').value = (cfg.gapMs === undefined ? 3 : cfg.gapMs);
+  $('gapMsV').textContent = (cfg.gapMs === undefined ? 3 : cfg.gapMs) + ' ms';
+  $('slots').value = String(cfg.slots === undefined ? 85 : cfg.slots);
+  $('chunk').value = String(cfg.chunk === undefined ? 24 : cfg.chunk);
+}
+
+async function push(patch) {
+  const r = await fetch('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch)
+  });
+  const s = await r.json();
+  if (s && s.config) { cfg = s.config; syncInputs(); }
+}
+
+$('enabled').onchange = (e) => push({ enabled: e.target.checked });
+$('fore').oninput = (e) => push({ fore: e.target.value });
+$('back').oninput = (e) => push({ back: e.target.value });
+$('brightness').oninput = (e) => { $('brightnessV').textContent = e.target.value + '%'; push({ brightness: e.target.value / 100 }); };
+$('gain').oninput = (e) => { $('gainV').textContent = (e.target.value / 100).toFixed(2) + '×'; push({ gain: e.target.value / 100 }); };
+$('smooth').oninput = (e) => { $('smoothV').textContent = e.target.value; push({ smooth: e.target.value / 100 }); };
+$('fps').oninput = (e) => { $('fpsV').textContent = e.target.value; push({ fps: Number(e.target.value) }); };
+$('gapMs').oninput = (e) => { $('gapMsV').textContent = e.target.value + ' ms'; push({ gapMs: Number(e.target.value) }); };
+$('slots').onchange = (e) => push({ slots: Number(e.target.value) });
+$('chunk').onchange = (e) => push({ chunk: Number(e.target.value) });
+
+async function probe(mode) {
+  $('pmsg').textContent = '已发送 ' + mode + ' 帧，看键盘';
+  try {
+    const r = await fetch('/api/probe?mode=' + mode);
+    const s = await r.json();
+    $('pmsg').textContent = s.ok ? ('已发送 ' + mode + '（' + s.chunks + ' 包）') : ('失败：' + (s.error || ''));
+  } catch (e) {
+    $('pmsg').textContent = '请求失败';
+  }
+}
+$('pSolid').onclick = () => probe('solid');
+$('pGreen').onclick = () => probe('solid&color=%2300ff00');
+$('pRainbow').onclick = () => probe('rainbow');
+$('pIndex').onclick = () => probe('index');
+
+async function poll() {
+  try {
+    const r = await fetch('/api/state');
+    const s = await r.json();
+    cfg = s.config;
+    $('dotDev').className = 'dot' + (s.status.device ? ' on' : '');
+    $('txtDev').textContent = s.status.device ? '设备已连接' : '设备未连接';
+    $('dotAudio').className = 'dot' + (s.status.audio ? ' on' : '');
+    $('txtAudio').textContent = s.status.audio ? '音频采集中' : '无音频数据';
+    $('txtFps').textContent = s.status.fps;
+    $('txtFrames').textContent = s.status.frames;
+    $('txtAcks').textContent = s.status.acks;
+    $('err').textContent = s.status.error || '';
+    paintBands(s.status.levels);
+  } catch (e) {
+    $('txtDev').textContent = '后台未运行';
+    $('dotDev').className = 'dot';
+  }
+  setTimeout(poll, 400);
+}
+
+(async () => {
+  try {
+    const r = await fetch('/api/state');
+    const s = await r.json();
+    cfg = s.config;
+    syncInputs();
+  } catch (e) {
+    cfg = { fore: '#ff0000', back: '#2e0000', brightness: 1, gain: 1.6, smooth: 0.45, fps: 8, gapMs: 3, enabled: false };
+    syncInputs();
+  }
+  paintBands(null);
+  poll();
+})();
+</script>
+</body>
+</html>

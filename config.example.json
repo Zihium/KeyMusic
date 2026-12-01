@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "fore": "#14d0ff",
+  "back": "#000000",
+  "gain": 1.0,
+  "smooth": 0.35,
+  "fps": 15,
+  "brightness": 1,
+  "gapMs": 3,
+  "slots": 131,
+  "chunk": 56,
+  "vid": 12815,
+  "pid": 20616,
+  "usagePage": 65308,
+  "usage": 146
+}

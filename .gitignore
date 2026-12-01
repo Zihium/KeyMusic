@@ -1,0 +1,10 @@
+node.exe
+node_modules/
+app.log
+run.out
+run.err
+config.json
+keymusic-task.xml
+*.tmp
+*.bak
+*.bak*
