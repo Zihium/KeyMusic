@@ -129,7 +129,7 @@ const BACKS = [
   ['暗绿', '#00220a'], ['暗紫', '#1a0030']
 ];
 const BRIGHTS = [30, 50, 75, 100];
-const FPSS = [6, 10, 14, 20];
+const FPSS = [6, 10, 12, 15, 20];
 
 function buildMenu() {
   const cfg = km.getConfig();
@@ -185,6 +185,10 @@ function buildMenu() {
   AppendMenuW(h, MF_STRING, u32(60), '打开控制台');
 
   AppendMenuW(h, MF_SEPARATOR, 0n, null);
+
+  AppendMenuW(h, MF_STRING | (cfg.keyLight ? MF_CHECKED : 0), u32(71), '按键点亮');
+  AppendMenuW(h, MF_STRING | (cfg.keyIdleBlack !== false ? MF_CHECKED : 0), u32(72), '静音时全灭（只亮按下的键）');
+  AppendMenuW(h, MF_STRING | (cfg.keyHalo !== false ? MF_CHECKED : 0), u32(73), '涟漪扩散（周围渐淡）');
 
   AppendMenuW(h, MF_STRING | (autoStartEnabled() ? MF_CHECKED : 0), u32(70), '开机自启');
 
@@ -253,6 +257,12 @@ function handleCommand(cmd) {
       km.runProbe({ mode: 'range', from: 116, to: 131, color: '#0000ff', slots: 131 });
     } else if (cmd === 66) {
       km.runProbe({ mode: 'off', slots: 131 });
+    } else if (cmd === 71) {
+      km.applyConfig({ keyLight: !km.getConfig().keyLight });
+    } else if (cmd === 72) {
+      km.applyConfig({ keyIdleBlack: km.getConfig().keyIdleBlack === false });
+    } else if (cmd === 73) {
+      km.applyConfig({ keyHalo: km.getConfig().keyHalo === false });
     } else if (cmd === 70) {
       setAutoStart(!autoStartEnabled());
     } else if (cmd === 90) {
@@ -263,25 +273,76 @@ function handleCommand(cmd) {
   }
 }
 
-/* ---------- 开机自启（HKCU Run） ---------- */
-function autoStartEnabled() {
+/* ---------- 开机自启（统一走计划任务 KeyMusic，禁止 HKCU Run 第二入口） ----------
+ * 旧实现用 reg add HKCU\...\Run 写 "node.exe" "app.js"：
+ *   1) 直接起 node → 每次开机弹一个黑框控制台；
+ *   2) 与计划任务并存 → 两个实例抢 HID 与 7331 端口。
+ * 现在托盘开关只操作计划任务，并顺手删掉旧的 Run 项。
+ */
+const TASK_NAME = 'KeyMusic';
+const TASK_XML = path.join(__dirname, 'keymusic-task.xml');
+const TASK_TPL = path.join(__dirname, 'keymusic-task.template.xml');
+
+function taskXmlText() {
   try {
-    execFileSync('reg', ['query', RUN_KEY, '/v', RUN_NAME], { stdio: 'ignore', windowsHide: true });
-    return true;
+    const buf = execFileSync('schtasks', ['/query', '/tn', TASK_NAME, '/xml'], {
+      stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true
+    });
+    if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return buf.slice(2).toString('utf16le');
+    let text = buf.toString('utf8');
+    // 无 BOM 的 UTF-16LE 会解成一堆 \u0000，退回 utf16le 再解一次
+    if (text.indexOf('\u0000') !== -1) text = buf.toString('utf16le');
+    return text;
   } catch (e) {
-    return false;
+    return '';
   }
 }
 
+function autoStartEnabled() {
+  const xml = taskXmlText();
+  if (!xml) return false;
+  const all = xml.match(/<Enabled>(true|false)<\/Enabled>/g);
+  if (!all || !all.length) return true;
+  return /true/.test(all[all.length - 1]);
+}
+
+function createTask() {
+  let xml = '';
+  try {
+    // 模板是 UTF-8：去掉 BOM 与 XML 声明，schtasks 对 encoding 声明很挑剔
+    xml = fs.readFileSync(TASK_TPL, 'utf8').replace(/^\uFEFF/, '');
+    xml = xml.replace(/^\s*<\?xml[^>]*\?>/, '');
+    xml = xml.replace(/\{\{WORKDIR\}\}/g, __dirname);
+  } catch (e) {
+    xml = '';
+  }
+  let xmlPath = TASK_XML;
+  if (xml) {
+    xmlPath = path.join(require('os').tmpdir(), 'keymusic-task.render.xml');
+    fs.writeFileSync(xmlPath, '\ufeff' + xml, 'utf16le');
+  }
+  execFileSync('schtasks', ['/create', '/tn', TASK_NAME, '/xml', xmlPath, '/f'], {
+    stdio: 'ignore', windowsHide: true
+  });
+}
+
 function setAutoStart(on) {
-  const exe = path.join(__dirname, 'node.exe');
-  const app = path.join(__dirname, 'app.js');
+  // 无条件清掉旧版 HKCU Run 第二入口（黑框 + 双实例的根源）
+  try {
+    execFileSync('reg', ['delete', RUN_KEY, '/v', RUN_NAME, '/f'], { stdio: 'ignore', windowsHide: true });
+  } catch (e) { /* 本来就不存在 */ }
+
   if (on) {
-    execFileSync('reg', ['add', RUN_KEY, '/v', RUN_NAME, '/t', 'REG_SZ', '/d',
-      '"' + exe + '" "' + app + '"', '/f'], { windowsHide: true });
+    if (!taskXmlText()) createTask();
+    try {
+      execFileSync('schtasks', ['/change', '/tn', TASK_NAME, '/enable'], { stdio: 'ignore', windowsHide: true });
+    } catch (e) {
+      createTask();
+      execFileSync('schtasks', ['/change', '/tn', TASK_NAME, '/enable'], { stdio: 'ignore', windowsHide: true });
+    }
   } else {
     try {
-      execFileSync('reg', ['delete', RUN_KEY, '/v', RUN_NAME, '/f'], { stdio: 'ignore', windowsHide: true });
+      execFileSync('schtasks', ['/change', '/tn', TASK_NAME, '/disable'], { stdio: 'ignore', windowsHide: true });
     } catch (e) { /* ignore */ }
   }
 }
@@ -386,7 +447,13 @@ function refreshTip() {
   try {
     const s = km.state();
     const st = s.status;
-    const dev = st.device ? '设备已连' : '设备未连';
+    let dev = '设备未连';
+    if (st.device) {
+      if (st.linkState === 'ONLINE') dev = '在线';
+      else if (st.linkState === 'DEGRADED') dev = '休眠保护';
+      else if (st.linkState === 'COOLDOWN') dev = '冷却校准';
+      else dev = '设备已连';
+    }
     const aud = st.audio ? '音频正常' : '无音频';
     const tip = 'KeyMusic · ' + dev + ' · ' + aud + ' · ' + st.slots + '槽 · ' + st.fps + 'fps';
     updateTip(tip);

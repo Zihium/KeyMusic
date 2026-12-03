@@ -81,27 +81,74 @@
       <div><input type="range" id="smooth" min="0" max="92" step="1"><span class="val" id="smoothV"></span></div>
     </div>
     <div class="row">
-      <span class="label">刷新率</span>
+      <span class="label">刷新率（推荐 10~12 fps，2.4G 更稳）</span>
       <div><input type="range" id="fps" min="4" max="24" step="1"><span class="val" id="fpsV"></span></div>
     </div>
     <div class="row">
-      <span class="label">包间隔（ms，越大越稳）</span>
+      <span class="label">包间隔（ms，已启用逐包 ACK 背压，推荐 1 ms）</span>
       <div><input type="range" id="gapMs" min="0" max="15" step="1"><span class="val" id="gapMsV"></span></div>
     </div>
     <div class="row">
       <span class="label">键位范围</span>
       <select id="slots" style="background:#232a36;color:#e8ebf0;border:1px solid #2a2f3a;border-radius:8px;padding:7px 10px">
-        <option value="85">85 槽 · 仅主键区（与 ATK 一致）</option>
-        <option value="131">131 槽 · 全键区（含小键盘）</option>
+        <option value="85">85 槽 · 仅主键区（与 ATK 一致，5 包/帧）</option>
+        <option value="131">131 槽 · 全键区（含小键盘，8 包/帧）</option>
       </select>
     </div>
     <div class="row">
-      <span class="label">每包数据量（越大越快，>24 需设备支持）</span>
+      <span class="label">每包数据量（56 字节少一半空口包，最稳）</span>
       <select id="chunk" style="background:#232a36;color:#e8ebf0;border:1px solid #2a2f3a;border-radius:8px;padding:7px 10px">
-        <option value="24">24 字节 · 保守（ATK 原值）</option>
-        <option value="40">40 字节</option>
-        <option value="56">56 字节 · 最快（推荐）</option>
+        <option value="24">24 字节 · 保守（17 包/帧，易挤占无线）</option>
+        <option value="40">40 字节（10 包/帧）</option>
+        <option value="56">56 字节 · 最快最稳（推荐，8 包/帧）</option>
       </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span class="label">按键点亮（按下哪个键就亮哪个键）</span>
+      <label class="switch"><input type="checkbox" id="keyLight"><span class="slider"></span></label>
+    </div>
+    <div class="row">
+      <span class="label">静音时全灭（没放音乐就只亮按下的键）</span>
+      <label class="switch"><input type="checkbox" id="keyIdleBlack"><span class="slider"></span></label>
+    </div>
+    <div class="row">
+      <span class="label">按键颜色</span>
+      <input type="color" id="keyColor">
+    </div>
+    <div class="err" style="color:#8b93a3">
+      两个模式互相独立：律动 + 按键点亮 = 频谱底上叠加按键；静音时全灭 = 没有音频时不铺底色，按下才亮；关掉「启用律动」则始终全黑底。
+    </div>
+    <div class="row">
+      <span class="label">涟漪扩散（周围一圈跟着亮，向外渐淡）</span>
+      <label class="switch"><input type="checkbox" id="keyHalo"><span class="slider"></span></label>
+    </div>
+    <div class="row">
+      <span class="label">扩散半径（键宽，1.2≈紧邻，2.5≈两圈）</span>
+      <div><input type="range" id="keyHaloRadius" min="1" max="3.5" step="0.1"><span class="val" id="keyHaloRadiusV"></span></div>
+    </div>
+    <div class="row">
+      <span class="label">外圈亮度（相对中心键）</span>
+      <div><input type="range" id="keyHaloStrength" min="10" max="100" step="5"><span class="val" id="keyHaloStrengthV"></span></div>
+    </div>
+    <div class="row">
+      <span class="label">余晖时长（按下后保持多久）</span>
+      <div><input type="range" id="keyFade" min="60" max="800" step="20"><span class="val" id="keyFadeV"></span></div>
+    </div>
+    <div class="row">
+      <span class="label">试灯（查槽位号）</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="flashSlot" type="number" min="0" max="130" value="49"
+               style="width:76px;background:#232a36;color:#e8ebf0;border:1px solid #2a2f3a;border-radius:8px;padding:6px 8px">
+        <button id="flashBtn">点亮该槽位</button>
+        <span class="val" id="flashMsg"></span>
+      </div>
+    </div>
+    <div class="err" style="color:#8b93a3">
+      默认映射覆盖字母 / 数字 / 符号 / 修饰键 / 方向键 / 小键盘 / F 区。若某个键亮错位置，在程序目录建
+      <code>keymap.json</code> 覆盖：<code>{"0x2C": 31}</code>（左边是 VK，右边是槽位号），改完重启服务。
     </div>
   </div>
 
@@ -112,13 +159,16 @@
       <span>帧率 <b id="txtFps">0</b> fps</span>
       <span>累计 <b id="txtFrames">0</b> 帧</span>
       <span>应答 <b id="txtAcks">0</b></span>
+      <span>超时/错误 <b id="txtErrCnt">0</b></span>
+      <span>静默省流 <b id="txtSkip">0</b></span>
+      <span>按键点亮 <b id="txtKey">关</b></span>
     </div>
     <div class="preview" id="preview"></div>
     <div class="err" id="err"></div>
   </div>
 
   <div class="card">
-    <div class="label" style="margin-bottom:8px">键位覆盖测试（发一帧覆盖全部 85 槽位，观察键盘）</div>
+    <div class="label" style="margin-bottom:8px">键位覆盖测试（发一帧覆盖当前选定槽位，观察键盘）</div>
     <div class="btns">
       <button id="pSolid">全红</button>
       <button id="pGreen">全绿</button>
@@ -171,10 +221,20 @@ function syncInputs() {
   $('smoothV').textContent = Math.round(cfg.smooth * 100);
   $('fps').value = cfg.fps;
   $('fpsV').textContent = cfg.fps;
-  $('gapMs').value = (cfg.gapMs === undefined ? 3 : cfg.gapMs);
-  $('gapMsV').textContent = (cfg.gapMs === undefined ? 3 : cfg.gapMs) + ' ms';
-  $('slots').value = String(cfg.slots === undefined ? 85 : cfg.slots);
-  $('chunk').value = String(cfg.chunk === undefined ? 24 : cfg.chunk);
+  $('gapMs').value = (cfg.gapMs === undefined ? 1 : cfg.gapMs);
+  $('gapMsV').textContent = (cfg.gapMs === undefined ? 1 : cfg.gapMs) + ' ms';
+  $('slots').value = String(cfg.slots === undefined ? 131 : cfg.slots);
+  $('chunk').value = String(cfg.chunk === undefined ? 56 : cfg.chunk);
+  $('keyLight').checked = !!cfg.keyLight;
+  $('keyIdleBlack').checked = cfg.keyIdleBlack !== false;
+  $('keyColor').value = cfg.keyColor || '#ffffff';
+  $('keyHalo').checked = cfg.keyHalo !== false;
+  $('keyHaloRadius').value = (cfg.keyHaloRadius === undefined ? 1.7 : cfg.keyHaloRadius);
+  $('keyHaloRadiusV').textContent = Number(cfg.keyHaloRadius === undefined ? 1.7 : cfg.keyHaloRadius).toFixed(1);
+  $('keyHaloStrength').value = Math.round((cfg.keyHaloStrength === undefined ? 0.55 : cfg.keyHaloStrength) * 100);
+  $('keyHaloStrengthV').textContent = Math.round((cfg.keyHaloStrength === undefined ? 0.55 : cfg.keyHaloStrength) * 100) + '%';
+  $('keyFade').value = (cfg.keyFade === undefined ? 260 : cfg.keyFade);
+  $('keyFadeV').textContent = (cfg.keyFade === undefined ? 260 : cfg.keyFade) + ' ms';
 }
 
 async function push(patch) {
@@ -197,6 +257,24 @@ $('fps').oninput = (e) => { $('fpsV').textContent = e.target.value; push({ fps: 
 $('gapMs').oninput = (e) => { $('gapMsV').textContent = e.target.value + ' ms'; push({ gapMs: Number(e.target.value) }); };
 $('slots').onchange = (e) => push({ slots: Number(e.target.value) });
 $('chunk').onchange = (e) => push({ chunk: Number(e.target.value) });
+$('keyLight').onchange = (e) => push({ keyLight: e.target.checked });
+$('keyHalo').onchange = (e) => push({ keyHalo: e.target.checked });
+$('keyIdleBlack').onchange = (e) => push({ keyIdleBlack: e.target.checked });
+$('keyHaloRadius').oninput = (e) => { $('keyHaloRadiusV').textContent = Number(e.target.value).toFixed(1); push({ keyHaloRadius: Number(e.target.value) }); };
+$('keyHaloStrength').oninput = (e) => { $('keyHaloStrengthV').textContent = e.target.value + '%'; push({ keyHaloStrength: Number(e.target.value) / 100 }); };
+$('keyColor').oninput = (e) => push({ keyColor: e.target.value });
+$('keyFade').oninput = (e) => { $('keyFadeV').textContent = e.target.value + ' ms'; push({ keyFade: Number(e.target.value) }); };
+$('flashBtn').onclick = async () => {
+  const slot = Math.max(0, Math.min(130, Number($('flashSlot').value) || 0));
+  $('flashMsg').textContent = '已点亮 ' + slot;
+  try {
+    const r = await fetch('/api/flash?slot=' + slot + '&ms=800&color=' + encodeURIComponent($('keyColor').value));
+    const s = await r.json();
+    $('flashMsg').textContent = s.ok ? ('已点亮 ' + slot) : ('失败：' + (s.error || ''));
+  } catch (e) {
+    $('flashMsg').textContent = '请求失败';
+  }
+};
 
 async function probe(mode) {
   $('pmsg').textContent = '已发送 ' + mode + ' 帧，看键盘';
@@ -218,13 +296,26 @@ async function poll() {
     const r = await fetch('/api/state');
     const s = await r.json();
     cfg = s.config;
-    $('dotDev').className = 'dot' + (s.status.device ? ' on' : '');
-    $('txtDev').textContent = s.status.device ? '设备已连接' : '设备未连接';
+    $('dotDev').className = 'dot' + (s.status.device && s.status.linkState === 'ONLINE' ? ' on' : '');
+    let devText = '设备未连接';
+    if (s.status.device) {
+      if (s.status.linkState === 'ONLINE') devText = '2.4G 在线';
+      else if (s.status.linkState === 'DEGRADED') devText = '休眠 / 保护退避中';
+      else if (s.status.linkState === 'COOLDOWN') devText = '超时冷却 / 校验中';
+      else devText = '设备已连接';
+    }
+    $('txtDev').textContent = devText;
     $('dotAudio').className = 'dot' + (s.status.audio ? ' on' : '');
     $('txtAudio').textContent = s.status.audio ? '音频采集中' : '无音频数据';
     $('txtFps').textContent = s.status.fps;
     $('txtFrames').textContent = s.status.frames;
     $('txtAcks').textContent = s.status.acks;
+    $('txtErrCnt').textContent = (s.status.nacks || 0) + (s.status.timeouts || 0);
+    $('txtSkip').textContent = s.status.skippedFrames || 0;
+    const kl = s.status.keyLight || {};
+    $('txtKey').textContent = kl.enabled
+      ? ((kl.only ? '纯按键 · ' : '开 · ') + (kl.active || 0) + ' 键')
+      : (kl.supported === false ? '不可用' : '关');
     $('err').textContent = s.status.error || '';
     paintBands(s.status.levels);
   } catch (e) {
@@ -241,7 +332,7 @@ async function poll() {
     cfg = s.config;
     syncInputs();
   } catch (e) {
-    cfg = { fore: '#ff0000', back: '#2e0000', brightness: 1, gain: 1.6, smooth: 0.45, fps: 8, gapMs: 3, enabled: false };
+    cfg = { fore: '#1443ff', back: '#000000', brightness: 1, gain: 0.75, smooth: 0.64, fps: 12, gapMs: 1, slots: 131, chunk: 56, enabled: false, keyLight: false, keyIdleBlack: true, keyColor: '#ffffff', keyFade: 260, keyHalo: true, keyHaloRadius: 1.7, keyHaloStrength: 0.55 };
     syncInputs();
   }
   paintBands(null);

@@ -1,6 +1,6 @@
 {
   "name": "keymusic",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "VGN S99 (evision 2.4G wireless / HID) standalone low-memory music rhythm LED streamer with native Win32 system tray and Web UI.",
   "main": "app.js",
   "scripts": {
